@@ -76,8 +76,10 @@
     .card { background: var(--card-color); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 20px; }
     .card h2 { font-size: 16px; font-weight: 700; color: var(--accent-gold); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; }
 
-    .mode-switch-container { margin-bottom: 16px; background: var(--card-inner); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .mode-switch-container label { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+    /* BOUTONS SELECTION MODE SAISIE */
+    .mode-toggle-container { display: flex; gap: 10px; margin-bottom: 16px; background: var(--card-inner); padding: 6px; border-radius: 8px; border: 1px solid var(--border-color); }
+    .mode-btn { flex: 1; padding: 10px 14px; border: none; background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 700; border-radius: 6px; cursor: pointer; transition: all 0.2s ease; }
+    .mode-btn.active { background-color: var(--accent-gold); color: #000; }
 
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
     .form-group { display: flex; flex-direction: column; gap: 6px; }
@@ -101,12 +103,13 @@
 
     .admin-only { display: none; }
 
-    /* Actions & Filtres Admin */
+    /* Actions */
     .action-btn { background: none; border: none; cursor: pointer; font-size: 15px; padding: 2px 6px; border-radius: 4px; }
     .action-btn:hover { background-color: var(--card-inner); }
     .btn-edit { color: var(--accent-gold); }
     .btn-delete { color: var(--error-color); }
 
+    /* Filtres */
     .filter-bar { background-color: var(--card-inner); padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 16px; }
     .total-summary-card { background: rgba(242, 201, 76, 0.1); border: 1px solid var(--accent-gold); border-radius: 8px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
     .total-summary-title { font-size: 13px; color: var(--accent-gold); font-weight: 600; }
@@ -114,7 +117,7 @@
     .btn-reset-filters { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color); padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; width: 100%; margin-top: 10px; }
     .btn-reset-filters:hover { color: var(--text-primary); border-color: var(--text-secondary); }
 
-    /* Style Bon d'Achat Temp Table */
+    /* Bon d'Achat Temp Table */
     .temp-invoice-table { margin-top: 15px; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
     .badge-invoice { background-color: rgba(242, 201, 76, 0.2); color: var(--accent-gold); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
   </style>
@@ -170,13 +173,10 @@
     <div class="card">
       <h2 id="formTitle">➕ Nouvelle Saisie d'Achat</h2>
 
-      <!-- SÉLECTEUR DE MODE DE SAISIE -->
-      <div class="mode-switch-container">
-        <label for="entryModeSelect">📦 Mode de saisie :</label>
-        <select id="entryModeSelect" class="input-select" style="max-width: 260px;" onchange="switchEntryMode()">
-          <option value="single">Saisie par Article unique</option>
-          <option value="invoice">Saisie par Bon d'achat complet</option>
-        </select>
+      <!-- DEUX BOUTONS DE SELECTION DU MODE -->
+      <div class="mode-toggle-container">
+        <button type="button" class="mode-btn active" id="btnModeSingle" onclick="switchEntryMode('single')">📦 Saisie par Article</button>
+        <button type="button" class="mode-btn" id="btnModeInvoice" onclick="switchEntryMode('invoice')">🧾 Saisie par Bon d'achat</button>
       </div>
 
       <form id="purchaseForm" onsubmit="handleFormSubmit(event)">
@@ -252,6 +252,22 @@
       </form>
     </div>
 
+    <!-- GESTION DES MOTS DE PASSE (ADMIN ONLY) -->
+    <div class="card admin-only" id="passwordManagementSection">
+      <h2>🔑 Gestion des Mots de Passe</h2>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="pwdHadilInput">Mot de passe HADIL</label>
+          <input type="text" id="pwdHadilInput">
+        </div>
+        <div class="form-group">
+          <label for="pwdAdminInput">Mot de passe ADMIN</label>
+          <input type="text" id="pwdAdminInput">
+        </div>
+      </div>
+      <button type="button" class="btn-secondary" style="width:100%;" onclick="updatePasswords()">Enregistrer les nouveaux mots de passe</button>
+    </div>
+
     <!-- CONSULTATION MEILLEUR PRIX (ADMIN ONLY) -->
     <div class="card admin-only" id="adminSection">
       <h2>🏆 Meilleurs Prix d'Achat (Par Article)</h2>
@@ -317,7 +333,7 @@
               <th>Prix Total</th>
               <th>Fournisseur</th>
               <th>Par</th>
-              <th class="admin-only-col">Actions</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody id="purchasesTable"></tbody>
@@ -329,13 +345,14 @@
 </div>
 
 <script>
-  // Mots de passe
-  const PASSWORDS = {
+  let defaultPasswords = {
     'HADIL': '1234',
     'ADMIN': 'superadmin'
   };
 
+  let PASSWORDS = {};
   let currentRole = null;
+  let currentMode = 'single';
   let purchases = [];
   let tempInvoiceItems = [];
 
@@ -359,7 +376,17 @@
     } catch(e) {}
   }
 
+  function loadPasswords() {
+    try {
+      const stored = JSON.parse(getStorage('app_passwords'));
+      PASSWORDS = stored || defaultPasswords;
+    } catch(e) {
+      PASSWORDS = defaultPasswords;
+    }
+  }
+
   function init() {
+    loadPasswords();
     currentRole = getStorage('accessRole');
     try {
       purchases = JSON.parse(getStorage('achats_db')) || [];
@@ -381,6 +408,7 @@
     const appView = document.getElementById('appView');
     const adminSection = document.getElementById('adminSection');
     const filterSection = document.getElementById('filterSection');
+    const passwordSection = document.getElementById('passwordManagementSection');
 
     if (currentRole && (currentRole === 'HADIL' || currentRole === 'ADMIN')) {
       loginView.style.display = 'none';
@@ -390,18 +418,37 @@
       if (currentRole === 'ADMIN') {
         adminSection.style.display = 'block';
         filterSection.style.display = 'block';
+        passwordSection.style.display = 'block';
+        document.getElementById('pwdHadilInput').value = PASSWORDS['HADIL'];
+        document.getElementById('pwdAdminInput').value = PASSWORDS['ADMIN'];
       } else {
         adminSection.style.display = 'none';
         filterSection.style.display = 'none';
+        passwordSection.style.display = 'none';
       }
 
       document.getElementById('dateAchat').valueAsDate = new Date();
-      switchEntryMode();
+      switchEntryMode('single');
       renderTables();
     } else {
       loginView.style.display = 'flex';
       appView.style.display = 'none';
     }
+  }
+
+  function updatePasswords() {
+    const newHadil = document.getElementById('pwdHadilInput').value.trim();
+    const newAdmin = document.getElementById('pwdAdminInput').value.trim();
+
+    if (!newHadil || !newAdmin) {
+      alert("Les mots de passe ne peuvent pas être vides.");
+      return;
+    }
+
+    PASSWORDS['HADIL'] = newHadil;
+    PASSWORDS['ADMIN'] = newAdmin;
+    setStorage('app_passwords', JSON.stringify(PASSWORDS));
+    alert("Les mots de passe ont été mis à jour avec succès.");
   }
 
   function togglePasswordVisibility() {
@@ -447,9 +494,17 @@
     checkAuth();
   }
 
-  function switchEntryMode() {
-    const mode = document.getElementById('entryModeSelect').value;
+  function switchEntryMode(mode) {
     const editId = document.getElementById('editId').value;
+    
+    // Si l'utilisateur change de mode manuellement pendant une modification, on annule l'édition
+    if (editId && currentMode !== mode) {
+      cancelEdit();
+    }
+
+    currentMode = mode;
+    const btnSingle = document.getElementById('btnModeSingle');
+    const btnInvoice = document.getElementById('btnModeInvoice');
     const numBonGroup = document.getElementById('numBonGroup');
     const btnAddTempItem = document.getElementById('btnAddTempItem');
     const invoiceTempSection = document.getElementById('invoiceTempSection');
@@ -457,22 +512,24 @@
     const itemArticle = document.getElementById('article');
     const itemQty = document.getElementById('quantite');
 
-    if (editId) return; // Mode édition simple en cours
-
-    if (mode === 'invoice') {
+    if (mode === 'single') {
+      btnSingle.classList.add('active');
+      btnInvoice.classList.remove('active');
+      numBonGroup.style.display = 'none';
+      btnAddTempItem.style.display = 'none';
+      invoiceTempSection.style.display = 'none';
+      submitBtn.textContent = editId ? "Mettre à jour" : "Enregistrer l'article";
+      itemArticle.required = true;
+      itemQty.required = true;
+    } else {
+      btnInvoice.classList.add('active');
+      btnSingle.classList.remove('active');
       numBonGroup.style.display = 'flex';
       btnAddTempItem.style.display = 'block';
       invoiceTempSection.style.display = 'block';
       submitBtn.textContent = "Valider et Enregistrer le Bon d'Achat";
       itemArticle.required = false;
       itemQty.required = false;
-    } else {
-      numBonGroup.style.display = 'none';
-      btnAddTempItem.style.display = 'none';
-      invoiceTempSection.style.display = 'none';
-      submitBtn.textContent = "Enregistrer l'article";
-      itemArticle.required = true;
-      itemQty.required = true;
     }
   }
 
@@ -504,22 +561,21 @@
     const prixUnitaire = parseFloat(document.getElementById('prixUnitaire').value);
     const prixTotal = parseFloat(document.getElementById('prixTotal').value);
 
-    if (!article || !quantite || (!prixUnitaire && !prixTotal)) {
-      alert("Veuillez saisir l'article, la quantité et un prix valide.");
+    if (!article || !quantite || (isNaN(prixUnitaire) && isNaN(prixTotal))) {
+      alert("Veuillez saisir l'article, la quantité et au moins un prix valide.");
       return;
     }
 
     const item = {
-      tempId: Date.now(),
+      tempId: Date.now() + Math.random(),
       article,
       quantite,
-      prixUnitaire: prixUnitaire || (prixTotal / quantite),
-      prixTotal: prixTotal || (prixUnitaire * quantite)
+      prixUnitaire: !isNaN(prixUnitaire) ? prixUnitaire : (prixTotal / quantite),
+      prixTotal: !isNaN(prixTotal) ? prixTotal : (prixUnitaire * quantite)
     };
 
     tempInvoiceItems.push(item);
 
-    // Vider les champs d'article
     document.getElementById('article').value = '';
     document.getElementById('quantite').value = '';
     document.getElementById('prixUnitaire').value = '';
@@ -559,14 +615,13 @@
     event.preventDefault();
 
     const editId = document.getElementById('editId').value;
-    const mode = document.getElementById('entryModeSelect').value;
 
     if (editId) {
       saveEditPurchase(editId);
       return;
     }
 
-    if (mode === 'invoice') {
+    if (currentMode === 'invoice') {
       saveInvoicePurchases();
     } else {
       saveSinglePurchase();
@@ -581,7 +636,7 @@
     const prixTotal = parseFloat(document.getElementById('prixTotal').value);
     const fournisseur = document.getElementById('fournisseur').value.trim();
 
-    if (!article || !quantite || (!prixUnitaire && !prixTotal)) {
+    if (!article || !quantite || (isNaN(prixUnitaire) && isNaN(prixTotal))) {
       alert("Veuillez remplir correctement les champs de l'article.");
       return;
     }
@@ -591,8 +646,8 @@
       date,
       article,
       quantite,
-      prixUnitaire: prixUnitaire || (prixTotal / quantite),
-      prixTotal: prixTotal || (prixUnitaire * quantite),
+      prixUnitaire: !isNaN(prixUnitaire) ? prixUnitaire : (prixTotal / quantite),
+      prixTotal: !isNaN(prixTotal) ? prixTotal : (prixUnitaire * quantite),
       fournisseur,
       saisiPar: currentRole,
       mode: 'Article'
@@ -609,7 +664,6 @@
     const fournisseur = document.getElementById('fournisseur').value.trim();
     const numBon = document.getElementById('numBon').value.trim();
 
-    // Si des données sont tapées dans les champs d'article sans avoir cliqué sur "Ajouter", on propose de les ajouter
     const currentArticle = document.getElementById('article').value.trim();
     if (currentArticle) {
       addTempItemToInvoice();
@@ -657,11 +711,11 @@
     document.getElementById('prixTotal').value = item.prixTotal;
     document.getElementById('fournisseur').value = item.fournisseur;
 
-    document.getElementById('entryModeSelect').value = 'single';
-    switchEntryMode();
-    document.getElementById('entryModeSelect').disabled = true;
+    switchEntryMode('single');
+    document.getElementById('btnModeSingle').disabled = true;
+    document.getElementById('btnModeInvoice').disabled = true;
 
-    document.getElementById('formTitle').textContent = "✏️ Modifier le Bon / Article";
+    document.getElementById('formTitle').textContent = "✏️ Modifier la ligne d'achat";
     document.getElementById('submitBtn').textContent = "Mettre à jour";
     document.getElementById('cancelBtn').style.display = "block";
 
@@ -683,8 +737,8 @@
         date,
         article,
         quantite,
-        prixUnitaire: prixUnitaire || (prixTotal / quantite),
-        prixTotal: prixTotal || (prixUnitaire * quantite),
+        prixUnitaire: !isNaN(prixUnitaire) ? prixUnitaire : (prixTotal / quantite),
+        prixTotal: !isNaN(prixTotal) ? prixTotal : (prixUnitaire * quantite),
         fournisseur
       };
 
@@ -705,13 +759,14 @@
   function cancelEdit() {
     document.getElementById('purchaseForm').reset();
     document.getElementById('editId').value = '';
-    document.getElementById('entryModeSelect').disabled = false;
+    document.getElementById('btnModeSingle').disabled = false;
+    document.getElementById('btnModeInvoice').disabled = false;
     document.getElementById('formTitle').textContent = "➕ Nouvelle Saisie d'Achat";
     document.getElementById('cancelBtn').style.display = "none";
     document.getElementById('dateAchat').valueAsDate = new Date();
     tempInvoiceItems = [];
     renderTempInvoiceItems();
-    switchEntryMode();
+    switchEntryMode('single');
   }
 
   function resetFilters() {
@@ -728,13 +783,6 @@
 
     const isAdmin = (currentRole === 'ADMIN');
 
-    // Masquer ou afficher la colonne Actions
-    const actionCols = document.querySelectorAll('.admin-only-col');
-    actionCols.forEach(col => {
-      col.style.display = isAdmin ? 'table-cell' : 'none';
-    });
-
-    // Valeurs des filtres (si Admin)
     const dateStart = isAdmin ? document.getElementById('filterDateStart').value : '';
     const dateEnd = isAdmin ? document.getElementById('filterDateEnd').value : '';
     const filterArt = isAdmin ? document.getElementById('filterArticle').value.toLowerCase().trim() : '';
@@ -757,14 +805,10 @@
       totalSum += item.prixTotal;
 
       const row = document.createElement('tr');
-      let actionButtons = '';
-      
-      if (isAdmin) {
-        actionButtons = `<td class="admin-only-col">
-          <button class="action-btn btn-edit" onclick="editPurchase(${item.id})" title="Modifier">✏️</button>
-          <button class="action-btn btn-delete" onclick="deletePurchase(${item.id})" title="Supprimer">🗑️</button>
-        </td>`;
-      }
+      const actionButtons = `<td>
+        <button class="action-btn btn-edit" onclick="editPurchase(${item.id})" title="Modifier">✏️</button>
+        <button class="action-btn btn-delete" onclick="deletePurchase(${item.id})" title="Supprimer">🗑️</button>
+      </td>`;
 
       const modeBadge = item.mode === 'Bon' 
         ? `<span class="badge-invoice">Bon ${item.numBon ? '#'+item.numBon : ''}</span>`
