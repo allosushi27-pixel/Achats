@@ -183,41 +183,6 @@
       </div>
     </header>
 
-    <!-- MATRICE DES PERMISSIONS (ADMIN ONLY) -->
-    <div class="card admin-only" id="permissionsManagementSection">
-      <h2>🛡️ Matrice des Permissions Utilisateurs</h2>
-      <div class="table-responsive">
-        <table>
-          <thead>
-            <tr>
-              <th>Rôle / Utilisateur</th>
-              <th style="text-align: center;">Créer / Saisir</th>
-              <th style="text-align: center;">Modifier Achat</th>
-              <th style="text-align: center;">Supprimer Achat</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>ADMIN</strong></td>
-              <td style="text-align: center;">✅ Autorisé</td>
-              <td style="text-align: center;">✅ Autorisé</td>
-              <td style="text-align: center;">✅ Autorisé</td>
-            </tr>
-            <tr>
-              <td><strong>HADIL</strong> (Saisie)</td>
-              <td style="text-align: center;">✅ Autorisé</td>
-              <td class="permission-switch">
-                <input type="checkbox" id="permHadilEdit" onchange="savePermissions()">
-              </td>
-              <td class="permission-switch">
-                <input type="checkbox" id="permHadilDelete" onchange="savePermissions()">
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
     <!-- FORMULAIRE DE SAISIE -->
     <div class="card">
       <h2 id="formTitle">➕ Nouvelle Saisie d'Achat</h2>
@@ -297,63 +262,8 @@
       </form>
     </div>
 
-    <!-- HISTORIQUE DES SUPPRESSIONS HADIL (ADMIN ONLY / VISIBLE DANS HISTORIQUE) -->
-    <div class="card admin-only" id="deletedHistorySection">
-      <h2>🗑️ Historique des Suppressions par Hadil (Dernières 24h)</h2>
-      <div class="table-responsive">
-        <table>
-          <thead>
-            <tr>
-              <th>Heure Suppression</th>
-              <th>Date Achat</th>
-              <th>Article</th>
-              <th>Qté</th>
-              <th>P.U.</th>
-              <th>Prix Total</th>
-              <th>Fournisseur</th>
-            </tr>
-          </thead>
-          <tbody id="deletedPurchasesTable"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- GESTION DES MOTS DE PASSE (ADMIN ONLY) -->
-    <div class="card admin-only" id="passwordManagementSection">
-      <h2>🔑 Gestion des Mots de Passe</h2>
-      <div class="form-grid">
-        <div class="form-group">
-          <label for="pwdHadilInput">Mot de passe HADIL</label>
-          <input type="text" id="pwdHadilInput">
-        </div>
-        <div class="form-group">
-          <label for="pwdAdminInput">Mot de passe ADMIN</label>
-          <input type="text" id="pwdAdminInput">
-        </div>
-      </div>
-      <button type="button" class="btn-secondary" style="width:100%;" onclick="updatePasswords()">Enregistrer les nouveaux mots de passe</button>
-    </div>
-
-    <!-- CONSULTATION MEILLEUR PRIX (ADMIN ONLY) -->
-    <div class="card admin-only" id="adminSection">
-      <h2>🏆 Meilleurs Prix d'Achat (Par Article)</h2>
-      <div class="table-responsive">
-        <table>
-          <thead>
-            <tr>
-              <th>Article</th>
-              <th>Meilleur P.U.</th>
-              <th>Fournisseur</th>
-              <th>Date</th>
-            </tr>
-          </thead>
-          <tbody id="bestPricesTable"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- HISTORIQUE DES SAISIES -->
-    <div class="card">
+    <!-- 1. HISTORIQUE DES SAISIES -->
+    <div class="card" id="historySection">
       <h2>📋 Historique des Saisies</h2>
 
       <div class="admin-only" id="filterSection">
@@ -404,6 +314,97 @@
         </table>
       </div>
     </div>
+
+    <!-- 2. CONSULTATION MEILLEUR PRIX (ADMIN ONLY) -->
+    <div class="card admin-only" id="adminSection">
+      <h2>🏆 Meilleurs Prix d'Achat (Par Article)</h2>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Article</th>
+              <th>Meilleur P.U.</th>
+              <th>Fournisseur</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody id="bestPricesTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 3. HISTORIQUE DES SUPPRESSIONS HADIL (ADMIN ONLY) -->
+    <div class="card admin-only" id="deletedHistorySection">
+      <h2>🗑️ Historique des Suppressions par Hadil (Dernières 24h)</h2>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Heure Suppression</th>
+              <th>Date Achat</th>
+              <th>Article</th>
+              <th>Qté</th>
+              <th>P.U.</th>
+              <th>Prix Total</th>
+              <th>Fournisseur</th>
+            </tr>
+          </thead>
+          <tbody id="deletedPurchasesTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 4. GESTION DES MOTS DE PASSE (ADMIN ONLY) -->
+    <div class="card admin-only" id="passwordManagementSection">
+      <h2>🔑 Gestion des Mots de Passe</h2>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="pwdHadilInput">Mot de passe HADIL</label>
+          <input type="text" id="pwdHadilInput">
+        </div>
+        <div class="form-group">
+          <label for="pwdAdminInput">Mot de passe ADMIN</label>
+          <input type="text" id="pwdAdminInput">
+        </div>
+      </div>
+      <button type="button" class="btn-secondary" style="width:100%;" onclick="updatePasswords()">Enregistrer les nouveaux mots de passe</button>
+    </div>
+
+    <!-- 5. MATRICE DES PERMISSIONS (ADMIN ONLY) -->
+    <div class="card admin-only" id="permissionsManagementSection">
+      <h2>🛡️ Matrice des Permissions Utilisateurs</h2>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Rôle / Utilisateur</th>
+              <th style="text-align: center;">Créer / Saisir</th>
+              <th style="text-align: center;">Modifier Achat</th>
+              <th style="text-align: center;">Supprimer Achat</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>ADMIN</strong></td>
+              <td style="text-align: center;">✅ Autorisé</td>
+              <td style="text-align: center;">✅ Autorisé</td>
+              <td style="text-align: center;">✅ Autorisé</td>
+            </tr>
+            <tr>
+              <td><strong>HADIL</strong> (Saisie)</td>
+              <td style="text-align: center;">✅ Autorisé</td>
+              <td class="permission-switch">
+                <input type="checkbox" id="permHadilEdit" onchange="savePermissions()">
+              </td>
+              <td class="permission-switch">
+                <input type="checkbox" id="permHadilDelete" onchange="savePermissions()">
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
   </div>
 
 </div>
@@ -574,19 +575,20 @@
       document.getElementById('currentRoleDisplay').textContent = currentRole;
       
       if (currentRole === 'ADMIN') {
-        adminSection.style.display = 'block';
         filterSection.style.display = 'block';
+        adminSection.style.display = 'block';
+        deletedSection.style.display = 'block';
         passwordSection.style.display = 'block';
         permissionsSection.style.display = 'block';
-        deletedSection.style.display = 'block';
+
         document.getElementById('pwdHadilInput').value = PASSWORDS['HADIL'];
         document.getElementById('pwdAdminInput').value = PASSWORDS['ADMIN'];
       } else {
-        adminSection.style.display = 'none';
         filterSection.style.display = 'none';
+        adminSection.style.display = 'none';
+        deletedSection.style.display = 'none';
         passwordSection.style.display = 'none';
         permissionsSection.style.display = 'none';
-        deletedSection.style.display = 'none';
       }
 
       document.getElementById('dateAchat').valueAsDate = new Date();
