@@ -4,6 +4,36 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Gestion des Achats - Allo Sushi</title>
+  
+  <!-- SDKs Firebase Modulaires (v10) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { 
+      getFirestore, enableIndexedDbPersistence, collection, doc, setDoc, getDoc, 
+      onSnapshot, addDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy 
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAuXqD7JYM-J7Flv_Nn1xfhnr-ObFKZco4",
+      authDomain: "achat-et-stock.firebaseapp.com",
+      projectId: "achat-et-stock",
+      storageBucket: "achat-et-stock.firebasestorage.app",
+      messagingSenderId: "707846222204",
+      appId: "1:707846222204:web:06eb44d40e017229e474f9"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    enableIndexedDbPersistence(db).catch((err) => {
+        if (err.code === 'failed-precondition') console.warn('Persistance : plusieurs onglets ouverts.');
+        else if (err.code === 'unimplemented') console.warn('Le navigateur ne supporte pas la persistance hors-ligne.');
+    });
+
+    window.db = db;
+    window.fsModules = { collection, doc, setDoc, getDoc, onSnapshot, addDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy };
+  </script>
+
   <style>
     :root {
       --bg-color: #121212;
@@ -204,7 +234,8 @@
           <div class="form-grid" style="margin-bottom: 0;">
             <div class="form-group">
               <label for="article">Article</label>
-              <input type="text" id="article" placeholder="Ex: Saumon, Panko...">
+              <input type="text" id="article" placeholder="Ex: Saumon, Panko..." list="articlesList">
+              <datalist id="articlesList"></datalist>
             </div>
             <div class="form-group">
               <label for="quantite">Quantité</label>
@@ -345,6 +376,14 @@
 </div>
 
 <script>
+  async function hashPassword(password) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(password + "ALLO_SUSHI_SECURE_SALT_2026");
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
   let defaultPasswords = {
     'HADIL': '1234',
     'ADMIN': 'superadmin'
@@ -355,25 +394,18 @@
   let currentMode = 'single';
   let purchases = [];
   let tempInvoiceItems = [];
+  let existingStockArticles = [];
 
   function getStorage(key) {
-    try {
-      return localStorage.getItem(key);
-    } catch(e) {
-      return null;
-    }
+    try { return localStorage.getItem(key); } catch(e) { return null; }
   }
 
   function setStorage(key, val) {
-    try {
-      localStorage.setItem(key, val);
-    } catch(e) {}
+    try { localStorage.setItem(key, val); } catch(e) {}
   }
 
   function removeStorage(key) {
-    try {
-      localStorage.removeItem(key);
-    } catch(e) {}
+    try { localStorage.removeItem(key); } catch(e) {}
   }
 
   function loadPasswords() {
@@ -385,20 +417,54 @@
     }
   }
 
+  function initRealtimeSync() {
+    if (!window.fsModules || !window.db) return;
+
+    const { collection, onSnapshot, query, orderBy } = window.fsModules;
+
+    try {
+      // Synchronisation de l'historique des achats
+      const qPurchases = query(collection(window.db, "achats"), orderBy("timestamp", "desc"));
+      onSnapshot(qPurchases, (snapshot) => {
+        purchases = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        renderTables();
+      }, (err) => console.warn("Erreur chargement achats:", err));
+
+      // Synchronisation des articles existants du stock (autocomplétion)
+      onSnapshot(collection(window.db, "articles"), (snapshot) => {
+        existingStockArticles = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        updateDatalistArticles();
+      }, (err) => console.warn("Erreur chargement articles:", err));
+    } catch(e) {
+      console.warn("Mode hors-ligne ou erreur d'initialisation.");
+    }
+  }
+
+  function updateDatalistArticles() {
+    const datalist = document.getElementById('articlesList');
+    if (!datalist) return;
+    datalist.innerHTML = '';
+    existingStockArticles.forEach(art => {
+      const opt = document.createElement('option');
+      opt.value = art.name;
+      datalist.appendChild(opt);
+    });
+  }
+
   function init() {
     loadPasswords();
     currentRole = getStorage('accessRole');
-    try {
-      purchases = JSON.parse(getStorage('achats_db')) || [];
-    } catch(e) {
-      purchases = [];
-    }
 
     document.getElementById('passwordInput').addEventListener('keypress', function(e) {
-      if (e.key === 'Enter') {
-        handleLogin();
-      }
+      if (e.key === 'Enter') handleLogin();
     });
+
+    let checkInterval = setInterval(() => {
+      if (window.db) {
+        clearInterval(checkInterval);
+        initRealtimeSync();
+      }
+    }, 100);
 
     checkAuth();
   }
@@ -496,11 +562,7 @@
 
   function switchEntryMode(mode) {
     const editId = document.getElementById('editId').value;
-    
-    // Si l'utilisateur change de mode manuellement pendant une modification, on annule l'édition
-    if (editId && currentMode !== mode) {
-      cancelEdit();
-    }
+    if (editId && currentMode !== mode) cancelEdit();
 
     currentMode = mode;
     const btnSingle = document.getElementById('btnModeSingle');
@@ -613,7 +675,6 @@
 
   function handleFormSubmit(event) {
     event.preventDefault();
-
     const editId = document.getElementById('editId').value;
 
     if (editId) {
@@ -628,7 +689,35 @@
     }
   }
 
-  function saveSinglePurchase() {
+  // Auto-Incrémentation du stock si l'article existe déjà dans Firestore
+  async function autoUpdateStockIfArticleExists(articleName, qty, dateStr, fournisseur) {
+    if (!window.fsModules || !window.db || existingStockArticles.length === 0) return;
+
+    const matchedArticle = existingStockArticles.find(a => a.name.toLowerCase().trim() === articleName.toLowerCase().trim());
+
+    if (matchedArticle) {
+      const { doc, updateDoc, collection, addDoc, serverTimestamp } = window.fsModules;
+      const newStock = (parseFloat(matchedArticle.stock) || 0) + parseFloat(qty);
+
+      // Mise à jour de la quantité
+      await updateDoc(doc(window.db, "articles", matchedArticle.id), { stock: newStock });
+
+      // Inscription dans l'historique du stock
+      await addDoc(collection(window.db, "history"), {
+        timestamp: serverTimestamp(),
+        dateStr: dateStr || new Date().toLocaleString('fr-FR'),
+        userName: currentRole,
+        userPoste: 'Achat',
+        articleName: matchedArticle.name,
+        type: 'ENTREE',
+        quantity: parseFloat(qty),
+        unit: matchedArticle.unit || 'Unité',
+        reason: `Achat - ${fournisseur}`
+      });
+    }
+  }
+
+  async function saveSinglePurchase() {
     const date = document.getElementById('dateAchat').value;
     const article = document.getElementById('article').value.trim();
     const quantite = parseFloat(document.getElementById('quantite').value);
@@ -641,8 +730,7 @@
       return;
     }
 
-    const newEntry = {
-      id: Date.now(),
+    const payload = {
       date,
       article,
       quantite,
@@ -653,13 +741,16 @@
       mode: 'Article'
     };
 
-    purchases.unshift(newEntry);
-    setStorage('achats_db', JSON.stringify(purchases));
+    if (window.fsModules && window.db) {
+      const { collection, addDoc, serverTimestamp } = window.fsModules;
+      await addDoc(collection(window.db, "achats"), { ...payload, timestamp: serverTimestamp() });
+      await autoUpdateStockIfArticleExists(article, quantite, date, fournisseur);
+    }
+
     cancelEdit();
-    renderTables();
   }
 
-  function saveInvoicePurchases() {
+  async function saveInvoicePurchases() {
     const date = document.getElementById('dateAchat').value;
     const fournisseur = document.getElementById('fournisseur').value.trim();
     const numBon = document.getElementById('numBon').value.trim();
@@ -676,27 +767,29 @@
 
     const invoiceBatchId = "BON-" + Date.now();
 
-    tempInvoiceItems.forEach((item, index) => {
-      purchases.unshift({
-        id: Date.now() + index,
-        batchId: invoiceBatchId,
-        date,
-        numBon: numBon || undefined,
-        article: item.article,
-        quantite: item.quantite,
-        prixUnitaire: item.prixUnitaire,
-        prixTotal: item.prixTotal,
-        fournisseur,
-        saisiPar: currentRole,
-        mode: 'Bon'
-      });
-    });
+    if (window.fsModules && window.db) {
+      const { collection, addDoc, serverTimestamp } = window.fsModules;
+      for (const item of tempInvoiceItems) {
+        await addDoc(collection(window.db, "achats"), {
+          batchId: invoiceBatchId,
+          date,
+          numBon: numBon || null,
+          article: item.article,
+          quantite: item.quantite,
+          prixUnitaire: item.prixUnitaire,
+          prixTotal: item.prixTotal,
+          fournisseur,
+          saisiPar: currentRole,
+          mode: 'Bon',
+          timestamp: serverTimestamp()
+        });
+        await autoUpdateStockIfArticleExists(item.article, item.quantite, date, fournisseur);
+      }
+    }
 
-    setStorage('achats_db', JSON.stringify(purchases));
     tempInvoiceItems = [];
     renderTempInvoiceItems();
     cancelEdit();
-    renderTables();
   }
 
   function editPurchase(id) {
@@ -722,37 +815,35 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function saveEditPurchase(id) {
-    const index = purchases.findIndex(item => item.id == id);
-    if (index !== -1) {
-      const date = document.getElementById('dateAchat').value;
-      const article = document.getElementById('article').value.trim();
-      const quantite = parseFloat(document.getElementById('quantite').value);
-      const prixUnitaire = parseFloat(document.getElementById('prixUnitaire').value);
-      const prixTotal = parseFloat(document.getElementById('prixTotal').value);
-      const fournisseur = document.getElementById('fournisseur').value.trim();
+  async function saveEditPurchase(id) {
+    const date = document.getElementById('dateAchat').value;
+    const article = document.getElementById('article').value.trim();
+    const quantite = parseFloat(document.getElementById('quantite').value);
+    const prixUnitaire = parseFloat(document.getElementById('prixUnitaire').value);
+    const prixTotal = parseFloat(document.getElementById('prixTotal').value);
+    const fournisseur = document.getElementById('fournisseur').value.trim();
 
-      purchases[index] = {
-        ...purchases[index],
+    if (window.fsModules && window.db) {
+      const { doc, updateDoc } = window.fsModules;
+      await updateDoc(doc(window.db, "achats", id), {
         date,
         article,
         quantite,
         prixUnitaire: !isNaN(prixUnitaire) ? prixUnitaire : (prixTotal / quantite),
         prixTotal: !isNaN(prixTotal) ? prixTotal : (prixUnitaire * quantite),
         fournisseur
-      };
-
-      setStorage('achats_db', JSON.stringify(purchases));
-      cancelEdit();
-      renderTables();
+      });
     }
+
+    cancelEdit();
   }
 
-  function deletePurchase(id) {
+  async function deletePurchase(id) {
     if (confirm("Voulez-vous vraiment supprimer cette ligne d'achat ?")) {
-      purchases = purchases.filter(item => item.id != id);
-      setStorage('achats_db', JSON.stringify(purchases));
-      renderTables();
+      if (window.fsModules && window.db) {
+        const { doc, deleteDoc } = window.fsModules;
+        await deleteDoc(doc(window.db, "achats", id));
+      }
     }
   }
 
@@ -795,19 +886,19 @@
 
       if (dateStart && item.date < dateStart) return false;
       if (dateEnd && item.date > dateEnd) return false;
-      if (filterArt && !item.article.toLowerCase().includes(filterArt)) return false;
-      if (filterFourn && !item.fournisseur.toLowerCase().includes(filterFourn)) return false;
+      if (filterArt && item.article && !item.article.toLowerCase().includes(filterArt)) return false;
+      if (filterFourn && item.fournisseur && !item.fournisseur.toLowerCase().includes(filterFourn)) return false;
 
       return true;
     });
 
     filteredPurchases.forEach(item => {
-      totalSum += item.prixTotal;
+      totalSum += parseFloat(item.prixTotal) || 0;
 
       const row = document.createElement('tr');
       const actionButtons = `<td>
-        <button class="action-btn btn-edit" onclick="editPurchase(${item.id})" title="Modifier">✏️</button>
-        <button class="action-btn btn-delete" onclick="deletePurchase(${item.id})" title="Supprimer">🗑️</button>
+        <button class="action-btn btn-edit" onclick="editPurchase('${item.id}')" title="Modifier">✏️</button>
+        <button class="action-btn btn-delete" onclick="deletePurchase('${item.id}')" title="Supprimer">🗑️</button>
       </td>`;
 
       const modeBadge = item.mode === 'Bon' 
@@ -819,8 +910,8 @@
         <td>${modeBadge}</td>
         <td><strong>${item.article}</strong></td>
         <td>${item.quantite}</td>
-        <td>${item.prixUnitaire.toFixed(2)}</td>
-        <td>${item.prixTotal.toFixed(2)}</td>
+        <td>${Number(item.prixUnitaire).toFixed(2)}</td>
+        <td>${Number(item.prixTotal).toFixed(2)}</td>
         <td>${item.fournisseur}</td>
         <td><span class="role-badge" style="font-size:10px;">${item.saisiPar}</span></td>
         ${actionButtons}
@@ -839,7 +930,8 @@
 
     const bestPricesMap = {};
     purchases.forEach(item => {
-      const key = item.article.toLowerCase();
+      if (!item.article) return;
+      const key = item.article.toLowerCase().trim();
       if (!bestPricesMap[key] || item.prixUnitaire < bestPricesMap[key].prixUnitaire) {
         bestPricesMap[key] = item;
       }
@@ -849,7 +941,7 @@
       const row = document.createElement('tr');
       row.innerHTML = `
         <td><strong>${item.article}</strong></td>
-        <td class="best-price">${item.prixUnitaire.toFixed(2)} DZD</td>
+        <td class="best-price">${Number(item.prixUnitaire).toFixed(2)} DZD</td>
         <td>${item.fournisseur}</td>
         <td>${item.date}</td>
       `;
