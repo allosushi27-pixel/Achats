@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Gestion des Achats - Allo Sushi</title>
+  <style>
+    :root {
+      --bg-color: #121212;
+      --card-color: #1e1e1e;
+      --card-inner: #282828;
+      --text-primary: #e0e0e0;
+      --text-secondary: #a0a0a0;
+      --accent-gold: #f2c94c;
+      --accent-gold-hover: #e0b83b;
+      --border-color: #333333;
+      --error-color: #cf6679;
+      --success-color: #4caf50;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: var(--bg-color); color: var(--text-primary); padding: 16px; min-height: 100vh; }
+    .container { max-width: 800px; margin: 0 auto; }
+
+    /* PAGE LOGIN */
+    #loginView {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 80vh;
+    }
+    .login-container {
+      width: 100%;
+      max-width: 400px;
+      background-color: var(--card-color);
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      padding: 30px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+      text-align: center;
+    }
+    .app-header { margin-bottom: 25px; }
+    .app-title { font-size: 20px; font-weight: 700; color: var(--accent-gold); margin-bottom: 5px; }
+    .app-subtitle { font-size: 14px; color: var(--text-secondary); }
+
+    .profile-selector { margin-bottom: 20px; text-align: left; }
+    .profile-label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; font-weight: 600; }
+
+    select#profileSelect {
+      width: 100%; padding: 12px; background-color: #282828; border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 15px; cursor: pointer;
+    }
+
+    .password-group { margin-bottom: 25px; text-align: left; }
+    .input-wrapper { position: relative; }
+
+    .input-wrapper input {
+      width: 100%; padding: 12px; padding-right: 45px; background-color: #282828; border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 16px;
+    }
+
+    .toggle-password { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); cursor: pointer; font-size: 18px; padding: 5px; }
+
+    .login-button { width: 100%; padding: 14px; background-color: var(--accent-gold); color: #000; border: none; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; transition: background-color 0.2s; }
+    .login-button:hover { background-color: var(--accent-gold-hover); }
+
+    #error-message { margin-top: 15px; color: var(--error-color); font-size: 14px; font-weight: 600; display: none; background: rgba(207,102,121,0.1); padding: 10px; border-radius: 6px; border: 1px solid var(--error-color); }
+
+    /* PAGE PRINCIPALE (APP) */
+    #appView { display: none; }
+
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; background: var(--card-color); padding: 14px 18px; border-radius: 12px; border: 1px solid var(--border-color); }
+    .user-info { display: flex; align-items: center; gap: 10px; }
+    .role-badge { background-color: var(--accent-gold); color: #000; padding: 4px 10px; border-radius: 20px; font-weight: 700; font-size: 12px; text-transform: uppercase; }
+    .btn-logout { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .btn-logout:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+
+    .card { background: var(--card-color); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 20px; }
+    .card h2 { font-size: 16px; font-weight: 700; color: var(--accent-gold); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+    .form-group input { width: 100%; padding: 10px 12px; background-color: var(--card-inner); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 14px; }
+    .form-group input:focus { border-color: var(--accent-gold); outline: none; }
+
+    .btn-submit { width: 100%; padding: 12px; background-color: var(--accent-gold); color: #000; border: none; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer; transition: background-color 0.2s; }
+    .btn-submit:hover { background-color: var(--accent-gold-hover); }
+
+    .table-responsive { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border-color); }
+    th { background-color: var(--card-inner); color: var(--text-secondary); font-weight: 600; }
+    .best-price { color: var(--success-color); font-weight: 700; }
+
+    .admin-only { display: none; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- VUE : CONNEXION -->
+  <div id="loginView">
+    <div class="login-container">
+      <div class="app-header">
+        <h1 class="app-title">Achats · Allo Sushi</h1>
+        <p class="app-subtitle">Gestionnaire de saisie journalière</p>
+      </div>
+
+      <div class="profile-selector">
+        <label class="profile-label" for="profileSelect">Profil d'accès</label>
+        <select id="profileSelect" onchange="resetError()">
+          <option value="HADIL">Saisie · HADIL</option>
+          <option value="ADMIN">Administration · ADMIN</option>
+        </select>
+      </div>
+
+      <div class="password-group">
+        <label class="profile-label" for="passwordInput">Mot de passe</label>
+        <div class="input-wrapper">
+          <input type="password" id="passwordInput" placeholder="Entrez le mot de passe" autocomplete="current-password">
+          <span class="toggle-password" onclick="togglePasswordVisibility()">👁</span>
+        </div>
+      </div>
+
+      <button type="button" class="login-button" onclick="handleLogin()">Se connecter</button>
+
+      <p id="error-message">Mot de passe incorrect.</p>
+    </div>
+  </div>
+
+  <!-- VUE : APPLICATION SAISIE DES ACHATS -->
+  <div id="appView">
+    <header>
+      <div>
+        <span style="font-size: 12px; color: var(--text-secondary);">Application Saisie</span>
+        <h1 style="font-size: 18px; color: var(--accent-gold);">Achats · Allo Sushi</h1>
+      </div>
+      <div class="user-info">
+        <span class="role-badge" id="currentRoleDisplay">HADIL</span>
+        <button class="btn-logout" onclick="logout()">Déconnexion</button>
+      </div>
+    </header>
+
+    <!-- FORMULAIRE DE SAISIE -->
+    <div class="card">
+      <h2>➕ Nouveau Bon d'Achat</h2>
+      <form id="purchaseForm" onsubmit="addPurchase(event)">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="dateAchat">Date d'achat</label>
+            <input type="date" id="dateAchat" required>
+          </div>
+          <div class="form-group">
+            <label for="article">Article</label>
+            <input type="text" id="article" placeholder="Ex: Saumon, Panko..." required>
+          </div>
+          <div class="form-group">
+            <label for="quantite">Quantité</label>
+            <input type="number" id="quantite" step="0.01" min="0.01" placeholder="Ex: 5" required oninput="calculatePrices('qty')">
+          </div>
+          <div class="form-group">
+            <label for="prixUnitaire">Prix Unitaire (DZD)</label>
+            <input type="number" id="prixUnitaire" step="0.01" min="0" placeholder="0.00" oninput="calculatePrices('pu')">
+          </div>
+          <div class="form-group">
+            <label for="prixTotal">Prix Total (DZD)</label>
+            <input type="number" id="prixTotal" step="0.01" min="0" placeholder="0.00" oninput="calculatePrices('pt')">
+          </div>
+          <div class="form-group">
+            <label for="fournisseur">Fournisseur</label>
+            <input type="text" id="fournisseur" placeholder="Nom du fournisseur" required>
+          </div>
+        </div>
+        <button type="submit" class="btn-submit">Enregistrer l'article</button>
+      </form>
+    </div>
+
+    <!-- CONSULTATION MEILLEUR PRIX (ADMIN ONLY) -->
+    <div class="card admin-only" id="adminSection">
+      <h2>🏆 Meilleurs Prix d'Achat (Par Article)</h2>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Article</th>
+              <th>Meilleur P.U.</th>
+              <th>Fournisseur</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody id="bestPricesTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- HISTORIQUE DES SAISIES -->
+    <div class="card">
+      <h2>📋 Historique des Saisies</h2>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Article</th>
+              <th>Qté</th>
+              <th>P.U.</th>
+              <th>Prix Total</th>
+              <th>Fournisseur</th>
+              <th>Par</th>
+            </tr>
+          </thead>
+          <tbody id="purchasesTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // Mots de passe
+  const PASSWORDS = {
+    'HADIL': '1234',
+    'ADMIN': 'superadmin'
+  };
+
+  let currentRole = null;
+  let purchases = [];
+
+  // Safe LocalStorage wrapper for local file restrictions
+  function getStorage(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch(e) {
+      return null;
+    }
+  }
+
+  function setStorage(key, val) {
+    try {
+      localStorage.setItem(key, val);
+    } catch(e) {}
+  }
+
+  function removeStorage(key) {
+    try {
+      localStorage.removeItem(key);
+    } catch(e) {}
+  }
+
+  // Initialisation
+  function init() {
+    currentRole = getStorage('accessRole');
+    try {
+      purchases = JSON.parse(getStorage('achats_db')) || [];
+    } catch(e) {
+      purchases = [];
+    }
+
+    // Keypress 'Enter' support
+    document.getElementById('passwordInput').addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') {
+        handleLogin();
+      }
+    });
+
+    checkAuth();
+  }
+
+  function checkAuth() {
+    const loginView = document.getElementById('loginView');
+    const appView = document.getElementById('appView');
+    const adminSection = document.getElementById('adminSection');
+
+    if (currentRole && (currentRole === 'HADIL' || currentRole === 'ADMIN')) {
+      loginView.style.display = 'none';
+      appView.style.display = 'block';
+      document.getElementById('currentRoleDisplay').textContent = currentRole;
+      
+      if (currentRole === 'ADMIN') {
+        adminSection.style.display = 'block';
+      } else {
+        adminSection.style.display = 'none';
+      }
+
+      document.getElementById('dateAchat').valueAsDate = new Date();
+      renderTables();
+    } else {
+      loginView.style.display = 'flex';
+      appView.style.display = 'none';
+    }
+  }
+
+  function togglePasswordVisibility() {
+    const input = document.getElementById('passwordInput');
+    const toggle = document.querySelector('.toggle-password');
+    if (input.type === 'password') {
+      input.type = 'text';
+      toggle.textContent = '🔒';
+    } else {
+      input.type = 'password';
+      toggle.textContent = '👁';
+    }
+  }
+
+  function resetError() {
+    document.getElementById('error-message').style.display = 'none';
+  }
+
+  function handleLogin() {
+    const profile = document.getElementById('profileSelect').value;
+    const inputPwd = document.getElementById('passwordInput').value.trim();
+    const errorMsg = document.getElementById('error-message');
+
+    if (inputPwd === PASSWORDS[profile]) {
+      errorMsg.style.display = 'none';
+      currentRole = profile;
+      setStorage('accessRole', profile);
+      document.getElementById('passwordInput').value = '';
+      checkAuth();
+    } else {
+      errorMsg.style.display = 'block';
+      errorMsg.textContent = "Mot de passe incorrect pour " + profile + ".";
+      document.getElementById('passwordInput').value = '';
+      document.getElementById('passwordInput').focus();
+    }
+  }
+
+  function logout() {
+    removeStorage('accessRole');
+    currentRole = null;
+    resetError();
+    checkAuth();
+  }
+
+  function calculatePrices(source) {
+    const qty = parseFloat(document.getElementById('quantite').value) || 0;
+    const puInput = document.getElementById('prixUnitaire');
+    const ptInput = document.getElementById('prixTotal');
+
+    if (qty <= 0) return;
+
+    if (source === 'pu' && puInput.value !== '') {
+      const pu = parseFloat(puInput.value) || 0;
+      ptInput.value = (qty * pu).toFixed(2);
+    } else if (source === 'pt' && ptInput.value !== '') {
+      const pt = parseFloat(ptInput.value) || 0;
+      puInput.value = (pt / qty).toFixed(2);
+    } else if (source === 'qty') {
+      if (puInput.value !== '') {
+        ptInput.value = (qty * parseFloat(puInput.value)).toFixed(2);
+      } else if (ptInput.value !== '') {
+        puInput.value = (parseFloat(ptInput.value) / qty).toFixed(2);
+      }
+    }
+  }
+
+  function addPurchase(event) {
+    event.preventDefault();
+
+    const date = document.getElementById('dateAchat').value;
+    const article = document.getElementById('article').value.trim();
+    const quantite = parseFloat(document.getElementById('quantite').value);
+    const prixUnitaire = parseFloat(document.getElementById('prixUnitaire').value);
+    const prixTotal = parseFloat(document.getElementById('prixTotal').value);
+    const fournisseur = document.getElementById('fournisseur').value.trim();
+
+    if (!prixUnitaire || !prixTotal) {
+      alert("Veuillez saisir le Prix Unitaire ou le Prix Total.");
+      return;
+    }
+
+    const newEntry = {
+      id: Date.now(),
+      date,
+      article,
+      quantite,
+      prixUnitaire,
+      prixTotal,
+      fournisseur,
+      saisiPar: currentRole
+    };
+
+    purchases.unshift(newEntry);
+    setStorage('achats_db', JSON.stringify(purchases));
+
+    document.getElementById('purchaseForm').reset();
+    document.getElementById('dateAchat').valueAsDate = new Date();
+
+    renderTables();
+  }
+
+  function renderPurchases() {
+    const tbody = document.getElementById('purchasesTable');
+    tbody.innerHTML = '';
+
+    purchases.forEach(item => {
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td>${item.date}</td>
+        <td><strong>${item.article}</strong></td>
+        <td>${item.quantite}</td>
+        <td>${item.prixUnitaire.toFixed(2)}</td>
+        <td>${item.prixTotal.toFixed(2)}</td>
+        <td>${item.fournisseur}</td>
+        <td><span class="role-badge" style="font-size:10px;">${item.saisiPar}</span></td>
+      `;
+      tbody.appendChild(row);
+    });
+  }
+
+  function renderBestPrices() {
+    const tbody = document.getElementById('bestPricesTable');
+    tbody.innerHTML = '';
+
+    const bestPricesMap = {};
+    purchases.forEach(item => {
+      const key = item.article.toLowerCase();
+      if (!bestPricesMap[key] || item.prixUnitaire < bestPricesMap[key].prixUnitaire) {
+        bestPricesMap[key] = item;
+      }
+    });
+
+    Object.values(bestPricesMap).forEach(item => {
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td><strong>${item.article}</strong></td>
+        <td class="best-price">${item.prixUnitaire.toFixed(2)} DZD</td>
+        <td>${item.fournisseur}</td>
+        <td>${item.date}</td>
+      `;
+      tbody.appendChild(row);
+    });
+  }
+
+  function renderTables() {
+    renderPurchases();
+    if (currentRole === 'ADMIN') {
+      renderBestPrices();
+    }
+  }
+
+  // Démarrage
+  window.onload = init;
+</script>
+
+</body>
+</html>
