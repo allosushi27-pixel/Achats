@@ -20,7 +20,7 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
     body { background-color: var(--bg-color); color: var(--text-primary); padding: 16px; min-height: 100vh; }
-    .container { max-width: 800px; margin: 0 auto; }
+    .container { max-width: 850px; margin: 0 auto; }
 
     /* PAGE LOGIN */
     #loginView {
@@ -46,7 +46,7 @@
     .profile-selector { margin-bottom: 20px; text-align: left; }
     .profile-label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; font-weight: 600; }
 
-    select#profileSelect {
+    select#profileSelect, select.input-select {
       width: 100%; padding: 12px; background-color: #282828; border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 15px; cursor: pointer;
     }
 
@@ -76,14 +76,22 @@
     .card { background: var(--card-color); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 20px; }
     .card h2 { font-size: 16px; font-weight: 700; color: var(--accent-gold); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; }
 
+    .mode-switch-container { margin-bottom: 16px; background: var(--card-inner); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .mode-switch-container label { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
     .form-group { display: flex; flex-direction: column; gap: 6px; }
     .form-group label { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
-    .form-group input { width: 100%; padding: 10px 12px; background-color: var(--card-inner); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 14px; }
-    .form-group input:focus { border-color: var(--accent-gold); outline: none; }
+    .form-group input, .form-group select { width: 100%; padding: 10px 12px; background-color: var(--card-inner); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 14px; }
+    .form-group input:focus, .form-group select:focus { border-color: var(--accent-gold); outline: none; }
 
     .btn-submit { width: 100%; padding: 12px; background-color: var(--accent-gold); color: #000; border: none; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer; transition: background-color 0.2s; }
     .btn-submit:hover { background-color: var(--accent-gold-hover); }
+
+    .btn-secondary { background-color: transparent; color: var(--text-primary); border: 1px solid var(--border-color); padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color 0.2s; }
+    .btn-secondary:hover { background-color: var(--card-inner); }
+
+    .btn-cancel { width: 100%; padding: 10px; background-color: transparent; color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 8px; display: none; }
 
     .table-responsive { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
@@ -92,6 +100,23 @@
     .best-price { color: var(--success-color); font-weight: 700; }
 
     .admin-only { display: none; }
+
+    /* Actions & Filtres Admin */
+    .action-btn { background: none; border: none; cursor: pointer; font-size: 15px; padding: 2px 6px; border-radius: 4px; }
+    .action-btn:hover { background-color: var(--card-inner); }
+    .btn-edit { color: var(--accent-gold); }
+    .btn-delete { color: var(--error-color); }
+
+    .filter-bar { background-color: var(--card-inner); padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 16px; }
+    .total-summary-card { background: rgba(242, 201, 76, 0.1); border: 1px solid var(--accent-gold); border-radius: 8px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .total-summary-title { font-size: 13px; color: var(--accent-gold); font-weight: 600; }
+    .total-summary-amount { font-size: 18px; color: var(--accent-gold); font-weight: 700; }
+    .btn-reset-filters { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color); padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; width: 100%; margin-top: 10px; }
+    .btn-reset-filters:hover { color: var(--text-primary); border-color: var(--text-secondary); }
+
+    /* Style Bon d'Achat Temp Table */
+    .temp-invoice-table { margin-top: 15px; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
+    .badge-invoice { background-color: rgba(242, 201, 76, 0.2); color: var(--accent-gold); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
   </style>
 </head>
 <body>
@@ -143,35 +168,87 @@
 
     <!-- FORMULAIRE DE SAISIE -->
     <div class="card">
-      <h2>➕ Nouveau Bon d'Achat</h2>
-      <form id="purchaseForm" onsubmit="addPurchase(event)">
+      <h2 id="formTitle">➕ Nouvelle Saisie d'Achat</h2>
+
+      <!-- SÉLECTEUR DE MODE DE SAISIE -->
+      <div class="mode-switch-container">
+        <label for="entryModeSelect">📦 Mode de saisie :</label>
+        <select id="entryModeSelect" class="input-select" style="max-width: 260px;" onchange="switchEntryMode()">
+          <option value="single">Saisie par Article unique</option>
+          <option value="invoice">Saisie par Bon d'achat complet</option>
+        </select>
+      </div>
+
+      <form id="purchaseForm" onsubmit="handleFormSubmit(event)">
+        <input type="hidden" id="editId" value="">
+        
+        <!-- ENTÊTE BON D'ACHAT & DÉTAILS -->
         <div class="form-grid">
           <div class="form-group">
             <label for="dateAchat">Date d'achat</label>
             <input type="date" id="dateAchat" required>
           </div>
           <div class="form-group">
-            <label for="article">Article</label>
-            <input type="text" id="article" placeholder="Ex: Saumon, Panko..." required>
-          </div>
-          <div class="form-group">
-            <label for="quantite">Quantité</label>
-            <input type="number" id="quantite" step="0.01" min="0.01" placeholder="Ex: 5" required oninput="calculatePrices('qty')">
-          </div>
-          <div class="form-group">
-            <label for="prixUnitaire">Prix Unitaire (DZD)</label>
-            <input type="number" id="prixUnitaire" step="0.01" min="0" placeholder="0.00" oninput="calculatePrices('pu')">
-          </div>
-          <div class="form-group">
-            <label for="prixTotal">Prix Total (DZD)</label>
-            <input type="number" id="prixTotal" step="0.01" min="0" placeholder="0.00" oninput="calculatePrices('pt')">
-          </div>
-          <div class="form-group">
             <label for="fournisseur">Fournisseur</label>
             <input type="text" id="fournisseur" placeholder="Nom du fournisseur" required>
           </div>
+          <div class="form-group" id="numBonGroup" style="display: none;">
+            <label for="numBon">N° Bon / Facture (Optionnel)</label>
+            <input type="text" id="numBon" placeholder="Ex: N° 0042">
+          </div>
         </div>
-        <button type="submit" class="btn-submit">Enregistrer l'article</button>
+
+        <!-- SECTION ARTICLE (REPETABLE EN MODE BON) -->
+        <div style="background: var(--card-inner); padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 16px;">
+          <span style="font-size: 13px; font-weight: 700; color: var(--accent-gold); display: block; margin-bottom: 10px;" id="itemSectionTitle">Détails de l'article</span>
+          <div class="form-grid" style="margin-bottom: 0;">
+            <div class="form-group">
+              <label for="article">Article</label>
+              <input type="text" id="article" placeholder="Ex: Saumon, Panko...">
+            </div>
+            <div class="form-group">
+              <label for="quantite">Quantité</label>
+              <input type="number" id="quantite" step="0.01" min="0.01" placeholder="Ex: 5" oninput="calculatePrices('qty')">
+            </div>
+            <div class="form-group">
+              <label for="prixUnitaire">Prix Unitaire (DZD)</label>
+              <input type="number" id="prixUnitaire" step="0.01" min="0" placeholder="0.00" oninput="calculatePrices('pu')">
+            </div>
+            <div class="form-group">
+              <label for="prixTotal">Prix Total (DZD)</label>
+              <input type="number" id="prixTotal" step="0.01" min="0" placeholder="0.00" oninput="calculatePrices('pt')">
+            </div>
+          </div>
+
+          <!-- BOUTON AJOUT ARTICLE AU BON (MODE BON UNIQUEMENT) -->
+          <button type="button" class="btn-secondary" id="btnAddTempItem" style="display: none; width: 100%; margin-top: 12px;" onclick="addTempItemToInvoice()">➕ Ajouter cet article au bon</button>
+        </div>
+
+        <!-- TABLEAU TEMPORAIRE DU BON D'ACHAT EN COURS -->
+        <div id="invoiceTempSection" style="display: none; margin-bottom: 16px;">
+          <div class="total-summary-card" style="margin-bottom: 8px;">
+            <span class="total-summary-title">Total du Bon d'Achat :</span>
+            <span class="total-summary-amount" id="invoiceTempTotal">0.00 DZD</span>
+          </div>
+
+          <div class="table-responsive temp-invoice-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Article</th>
+                  <th>Qté</th>
+                  <th>P.U. (DZD)</th>
+                  <th>Total (DZD)</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="tempInvoiceBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-submit" id="submitBtn">Enregistrer l'article</button>
+        <button type="button" class="btn-cancel" id="cancelBtn" onclick="cancelEdit()">Annuler la modification</button>
       </form>
     </div>
 
@@ -196,17 +273,51 @@
     <!-- HISTORIQUE DES SAISIES -->
     <div class="card">
       <h2>📋 Historique des Saisies</h2>
+
+      <!-- SECTION FILTRES (ADMIN ONLY) -->
+      <div class="admin-only" id="filterSection">
+        <div class="filter-bar">
+          <div class="form-grid" style="margin-bottom:0;">
+            <div class="form-group">
+              <label for="filterDateStart">Du (Date)</label>
+              <input type="date" id="filterDateStart" onchange="renderPurchases()">
+            </div>
+            <div class="form-group">
+              <label for="filterDateEnd">Au (Date)</label>
+              <input type="date" id="filterDateEnd" onchange="renderPurchases()">
+            </div>
+            <div class="form-group">
+              <label for="filterArticle">Article</label>
+              <input type="text" id="filterArticle" placeholder="Recherche..." oninput="renderPurchases()">
+            </div>
+            <div class="form-group">
+              <label for="filterFournisseur">Fournisseur</label>
+              <input type="text" id="filterFournisseur" placeholder="Recherche..." oninput="renderPurchases()">
+            </div>
+          </div>
+          <button type="button" class="btn-reset-filters" onclick="resetFilters()">Réinitialiser les filtres</button>
+        </div>
+
+        <!-- TOTAL CUMULÉ DES ACHATS FILTRÉS -->
+        <div class="total-summary-card">
+          <span class="total-summary-title">Total des Achats Sélectionnés :</span>
+          <span class="total-summary-amount" id="filteredTotalAmount">0.00 DZD</span>
+        </div>
+      </div>
+
       <div class="table-responsive">
         <table>
           <thead>
             <tr>
               <th>Date</th>
+              <th>Mode / Bon</th>
               <th>Article</th>
               <th>Qté</th>
               <th>P.U.</th>
               <th>Prix Total</th>
               <th>Fournisseur</th>
               <th>Par</th>
+              <th class="admin-only-col">Actions</th>
             </tr>
           </thead>
           <tbody id="purchasesTable"></tbody>
@@ -226,8 +337,8 @@
 
   let currentRole = null;
   let purchases = [];
+  let tempInvoiceItems = [];
 
-  // Safe LocalStorage wrapper for local file restrictions
   function getStorage(key) {
     try {
       return localStorage.getItem(key);
@@ -248,7 +359,6 @@
     } catch(e) {}
   }
 
-  // Initialisation
   function init() {
     currentRole = getStorage('accessRole');
     try {
@@ -257,7 +367,6 @@
       purchases = [];
     }
 
-    // Keypress 'Enter' support
     document.getElementById('passwordInput').addEventListener('keypress', function(e) {
       if (e.key === 'Enter') {
         handleLogin();
@@ -271,6 +380,7 @@
     const loginView = document.getElementById('loginView');
     const appView = document.getElementById('appView');
     const adminSection = document.getElementById('adminSection');
+    const filterSection = document.getElementById('filterSection');
 
     if (currentRole && (currentRole === 'HADIL' || currentRole === 'ADMIN')) {
       loginView.style.display = 'none';
@@ -279,11 +389,14 @@
       
       if (currentRole === 'ADMIN') {
         adminSection.style.display = 'block';
+        filterSection.style.display = 'block';
       } else {
         adminSection.style.display = 'none';
+        filterSection.style.display = 'none';
       }
 
       document.getElementById('dateAchat').valueAsDate = new Date();
+      switchEntryMode();
       renderTables();
     } else {
       loginView.style.display = 'flex';
@@ -329,8 +442,38 @@
   function logout() {
     removeStorage('accessRole');
     currentRole = null;
+    cancelEdit();
     resetError();
     checkAuth();
+  }
+
+  function switchEntryMode() {
+    const mode = document.getElementById('entryModeSelect').value;
+    const editId = document.getElementById('editId').value;
+    const numBonGroup = document.getElementById('numBonGroup');
+    const btnAddTempItem = document.getElementById('btnAddTempItem');
+    const invoiceTempSection = document.getElementById('invoiceTempSection');
+    const submitBtn = document.getElementById('submitBtn');
+    const itemArticle = document.getElementById('article');
+    const itemQty = document.getElementById('quantite');
+
+    if (editId) return; // Mode édition simple en cours
+
+    if (mode === 'invoice') {
+      numBonGroup.style.display = 'flex';
+      btnAddTempItem.style.display = 'block';
+      invoiceTempSection.style.display = 'block';
+      submitBtn.textContent = "Valider et Enregistrer le Bon d'Achat";
+      itemArticle.required = false;
+      itemQty.required = false;
+    } else {
+      numBonGroup.style.display = 'none';
+      btnAddTempItem.style.display = 'none';
+      invoiceTempSection.style.display = 'none';
+      submitBtn.textContent = "Enregistrer l'article";
+      itemArticle.required = true;
+      itemQty.required = true;
+    }
   }
 
   function calculatePrices(source) {
@@ -355,9 +498,82 @@
     }
   }
 
-  function addPurchase(event) {
+  function addTempItemToInvoice() {
+    const article = document.getElementById('article').value.trim();
+    const quantite = parseFloat(document.getElementById('quantite').value);
+    const prixUnitaire = parseFloat(document.getElementById('prixUnitaire').value);
+    const prixTotal = parseFloat(document.getElementById('prixTotal').value);
+
+    if (!article || !quantite || (!prixUnitaire && !prixTotal)) {
+      alert("Veuillez saisir l'article, la quantité et un prix valide.");
+      return;
+    }
+
+    const item = {
+      tempId: Date.now(),
+      article,
+      quantite,
+      prixUnitaire: prixUnitaire || (prixTotal / quantite),
+      prixTotal: prixTotal || (prixUnitaire * quantite)
+    };
+
+    tempInvoiceItems.push(item);
+
+    // Vider les champs d'article
+    document.getElementById('article').value = '';
+    document.getElementById('quantite').value = '';
+    document.getElementById('prixUnitaire').value = '';
+    document.getElementById('prixTotal').value = '';
+    document.getElementById('article').focus();
+
+    renderTempInvoiceItems();
+  }
+
+  function removeTempItem(tempId) {
+    tempInvoiceItems = tempInvoiceItems.filter(item => item.tempId !== tempId);
+    renderTempInvoiceItems();
+  }
+
+  function renderTempInvoiceItems() {
+    const tbody = document.getElementById('tempInvoiceBody');
+    tbody.innerHTML = '';
+    let total = 0;
+
+    tempInvoiceItems.forEach(item => {
+      total += item.prixTotal;
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td><strong>${item.article}</strong></td>
+        <td>${item.quantite}</td>
+        <td>${item.prixUnitaire.toFixed(2)}</td>
+        <td>${item.prixTotal.toFixed(2)}</td>
+        <td><button type="button" class="action-btn btn-delete" onclick="removeTempItem(${item.tempId})">🗑️</button></td>
+      `;
+      tbody.appendChild(row);
+    });
+
+    document.getElementById('invoiceTempTotal').textContent = total.toFixed(2) + " DZD";
+  }
+
+  function handleFormSubmit(event) {
     event.preventDefault();
 
+    const editId = document.getElementById('editId').value;
+    const mode = document.getElementById('entryModeSelect').value;
+
+    if (editId) {
+      saveEditPurchase(editId);
+      return;
+    }
+
+    if (mode === 'invoice') {
+      saveInvoicePurchases();
+    } else {
+      saveSinglePurchase();
+    }
+  }
+
+  function saveSinglePurchase() {
     const date = document.getElementById('dateAchat').value;
     const article = document.getElementById('article').value.trim();
     const quantite = parseFloat(document.getElementById('quantite').value);
@@ -365,8 +581,8 @@
     const prixTotal = parseFloat(document.getElementById('prixTotal').value);
     const fournisseur = document.getElementById('fournisseur').value.trim();
 
-    if (!prixUnitaire || !prixTotal) {
-      alert("Veuillez saisir le Prix Unitaire ou le Prix Total.");
+    if (!article || !quantite || (!prixUnitaire && !prixTotal)) {
+      alert("Veuillez remplir correctement les champs de l'article.");
       return;
     }
 
@@ -375,38 +591,202 @@
       date,
       article,
       quantite,
-      prixUnitaire,
-      prixTotal,
+      prixUnitaire: prixUnitaire || (prixTotal / quantite),
+      prixTotal: prixTotal || (prixUnitaire * quantite),
       fournisseur,
-      saisiPar: currentRole
+      saisiPar: currentRole,
+      mode: 'Article'
     };
 
     purchases.unshift(newEntry);
     setStorage('achats_db', JSON.stringify(purchases));
-
-    document.getElementById('purchaseForm').reset();
-    document.getElementById('dateAchat').valueAsDate = new Date();
-
+    cancelEdit();
     renderTables();
+  }
+
+  function saveInvoicePurchases() {
+    const date = document.getElementById('dateAchat').value;
+    const fournisseur = document.getElementById('fournisseur').value.trim();
+    const numBon = document.getElementById('numBon').value.trim();
+
+    // Si des données sont tapées dans les champs d'article sans avoir cliqué sur "Ajouter", on propose de les ajouter
+    const currentArticle = document.getElementById('article').value.trim();
+    if (currentArticle) {
+      addTempItemToInvoice();
+    }
+
+    if (tempInvoiceItems.length === 0) {
+      alert("Le bon d'achat ne contient aucun article. Ajoutez au moins un article.");
+      return;
+    }
+
+    const invoiceBatchId = "BON-" + Date.now();
+
+    tempInvoiceItems.forEach((item, index) => {
+      purchases.unshift({
+        id: Date.now() + index,
+        batchId: invoiceBatchId,
+        date,
+        numBon: numBon || undefined,
+        article: item.article,
+        quantite: item.quantite,
+        prixUnitaire: item.prixUnitaire,
+        prixTotal: item.prixTotal,
+        fournisseur,
+        saisiPar: currentRole,
+        mode: 'Bon'
+      });
+    });
+
+    setStorage('achats_db', JSON.stringify(purchases));
+    tempInvoiceItems = [];
+    renderTempInvoiceItems();
+    cancelEdit();
+    renderTables();
+  }
+
+  function editPurchase(id) {
+    const item = purchases.find(p => p.id == id);
+    if (!item) return;
+
+    document.getElementById('editId').value = item.id;
+    document.getElementById('dateAchat').value = item.date;
+    document.getElementById('article').value = item.article;
+    document.getElementById('quantite').value = item.quantite;
+    document.getElementById('prixUnitaire').value = item.prixUnitaire;
+    document.getElementById('prixTotal').value = item.prixTotal;
+    document.getElementById('fournisseur').value = item.fournisseur;
+
+    document.getElementById('entryModeSelect').value = 'single';
+    switchEntryMode();
+    document.getElementById('entryModeSelect').disabled = true;
+
+    document.getElementById('formTitle').textContent = "✏️ Modifier le Bon / Article";
+    document.getElementById('submitBtn').textContent = "Mettre à jour";
+    document.getElementById('cancelBtn').style.display = "block";
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function saveEditPurchase(id) {
+    const index = purchases.findIndex(item => item.id == id);
+    if (index !== -1) {
+      const date = document.getElementById('dateAchat').value;
+      const article = document.getElementById('article').value.trim();
+      const quantite = parseFloat(document.getElementById('quantite').value);
+      const prixUnitaire = parseFloat(document.getElementById('prixUnitaire').value);
+      const prixTotal = parseFloat(document.getElementById('prixTotal').value);
+      const fournisseur = document.getElementById('fournisseur').value.trim();
+
+      purchases[index] = {
+        ...purchases[index],
+        date,
+        article,
+        quantite,
+        prixUnitaire: prixUnitaire || (prixTotal / quantite),
+        prixTotal: prixTotal || (prixUnitaire * quantite),
+        fournisseur
+      };
+
+      setStorage('achats_db', JSON.stringify(purchases));
+      cancelEdit();
+      renderTables();
+    }
+  }
+
+  function deletePurchase(id) {
+    if (confirm("Voulez-vous vraiment supprimer cette ligne d'achat ?")) {
+      purchases = purchases.filter(item => item.id != id);
+      setStorage('achats_db', JSON.stringify(purchases));
+      renderTables();
+    }
+  }
+
+  function cancelEdit() {
+    document.getElementById('purchaseForm').reset();
+    document.getElementById('editId').value = '';
+    document.getElementById('entryModeSelect').disabled = false;
+    document.getElementById('formTitle').textContent = "➕ Nouvelle Saisie d'Achat";
+    document.getElementById('cancelBtn').style.display = "none";
+    document.getElementById('dateAchat').valueAsDate = new Date();
+    tempInvoiceItems = [];
+    renderTempInvoiceItems();
+    switchEntryMode();
+  }
+
+  function resetFilters() {
+    document.getElementById('filterDateStart').value = '';
+    document.getElementById('filterDateEnd').value = '';
+    document.getElementById('filterArticle').value = '';
+    document.getElementById('filterFournisseur').value = '';
+    renderPurchases();
   }
 
   function renderPurchases() {
     const tbody = document.getElementById('purchasesTable');
     tbody.innerHTML = '';
 
-    purchases.forEach(item => {
+    const isAdmin = (currentRole === 'ADMIN');
+
+    // Masquer ou afficher la colonne Actions
+    const actionCols = document.querySelectorAll('.admin-only-col');
+    actionCols.forEach(col => {
+      col.style.display = isAdmin ? 'table-cell' : 'none';
+    });
+
+    // Valeurs des filtres (si Admin)
+    const dateStart = isAdmin ? document.getElementById('filterDateStart').value : '';
+    const dateEnd = isAdmin ? document.getElementById('filterDateEnd').value : '';
+    const filterArt = isAdmin ? document.getElementById('filterArticle').value.toLowerCase().trim() : '';
+    const filterFourn = isAdmin ? document.getElementById('filterFournisseur').value.toLowerCase().trim() : '';
+
+    let totalSum = 0;
+
+    const filteredPurchases = purchases.filter(item => {
+      if (!isAdmin) return true;
+
+      if (dateStart && item.date < dateStart) return false;
+      if (dateEnd && item.date > dateEnd) return false;
+      if (filterArt && !item.article.toLowerCase().includes(filterArt)) return false;
+      if (filterFourn && !item.fournisseur.toLowerCase().includes(filterFourn)) return false;
+
+      return true;
+    });
+
+    filteredPurchases.forEach(item => {
+      totalSum += item.prixTotal;
+
       const row = document.createElement('tr');
+      let actionButtons = '';
+      
+      if (isAdmin) {
+        actionButtons = `<td class="admin-only-col">
+          <button class="action-btn btn-edit" onclick="editPurchase(${item.id})" title="Modifier">✏️</button>
+          <button class="action-btn btn-delete" onclick="deletePurchase(${item.id})" title="Supprimer">🗑️</button>
+        </td>`;
+      }
+
+      const modeBadge = item.mode === 'Bon' 
+        ? `<span class="badge-invoice">Bon ${item.numBon ? '#'+item.numBon : ''}</span>`
+        : `<span style="font-size:11px; color:var(--text-secondary);">Article</span>`;
+
       row.innerHTML = `
         <td>${item.date}</td>
+        <td>${modeBadge}</td>
         <td><strong>${item.article}</strong></td>
         <td>${item.quantite}</td>
         <td>${item.prixUnitaire.toFixed(2)}</td>
         <td>${item.prixTotal.toFixed(2)}</td>
         <td>${item.fournisseur}</td>
         <td><span class="role-badge" style="font-size:10px;">${item.saisiPar}</span></td>
+        ${actionButtons}
       `;
       tbody.appendChild(row);
     });
+
+    if (isAdmin) {
+      document.getElementById('filteredTotalAmount').textContent = totalSum.toFixed(2) + " DZD";
+    }
   }
 
   function renderBestPrices() {
@@ -440,7 +820,6 @@
     }
   }
 
-  // Démarrage
   window.onload = init;
 </script>
 
