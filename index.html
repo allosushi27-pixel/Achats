@@ -150,6 +150,10 @@
     /* Bon d'Achat Temp Table */
     .temp-invoice-table { margin-top: 15px; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
     .badge-invoice { background-color: rgba(242, 201, 76, 0.2); color: var(--accent-gold); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+
+    /* Switch Style pour les Permissions */
+    .permission-switch { display: flex; align-items: center; justify-content: center; }
+    .permission-switch input { cursor: pointer; width: 18px; height: 18px; accent-color: var(--accent-gold); }
   </style>
 </head>
 <body>
@@ -198,6 +202,41 @@
         <button class="btn-logout" onclick="logout()">Déconnexion</button>
       </div>
     </header>
+
+    <!-- MATRICE DES PERMISSIONS (ADMIN ONLY) -->
+    <div class="card admin-only" id="permissionsManagementSection">
+      <h2>🛡️ Matrice des Permissions Utilisateurs</h2>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Rôle / Utilisateur</th>
+              <th style="text-align: center;">Créer / Saisir</th>
+              <th style="text-align: center;">Modifier Achat</th>
+              <th style="text-align: center;">Supprimer Achat</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>ADMIN</strong></td>
+              <td style="text-align: center;">✅ Autorisé</td>
+              <td style="text-align: center;">✅ Autorisé</td>
+              <td style="text-align: center;">✅ Autorisé</td>
+            </tr>
+            <tr>
+              <td><strong>HADIL</strong> (Saisie)</td>
+              <td style="text-align: center;">✅ Autorisé</td>
+              <td class="permission-switch">
+                <input type="checkbox" id="permHadilEdit" onchange="savePermissions()">
+              </td>
+              <td class="permission-switch">
+                <input type="checkbox" id="permHadilDelete" onchange="savePermissions()">
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
 
     <!-- FORMULAIRE DE SAISIE -->
     <div class="card">
@@ -376,14 +415,6 @@
 </div>
 
 <script>
-  async function hashPassword(password) {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(password + "ALLO_SUSHI_SECURE_SALT_2026");
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-  }
-
   let defaultPasswords = {
     'HADIL': '1234',
     'ADMIN': 'superadmin'
@@ -395,6 +426,14 @@
   let purchases = [];
   let tempInvoiceItems = [];
   let existingStockArticles = [];
+
+  // Structure des permissions par défaut
+  let permissions = {
+    HADIL: {
+      canEdit: true,
+      canDelete: false
+    }
+  };
 
   function getStorage(key) {
     try { return localStorage.getItem(key); } catch(e) { return null; }
@@ -420,23 +459,56 @@
   function initRealtimeSync() {
     if (!window.fsModules || !window.db) return;
 
-    const { collection, onSnapshot, query, orderBy } = window.fsModules;
+    const { collection, doc, onSnapshot, query, orderBy } = window.fsModules;
 
     try {
-      // Synchronisation de l'historique des achats
+      // 1. Synchronisation des Achats
       const qPurchases = query(collection(window.db, "achats"), orderBy("timestamp", "desc"));
       onSnapshot(qPurchases, (snapshot) => {
         purchases = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         renderTables();
       }, (err) => console.warn("Erreur chargement achats:", err));
 
-      // Synchronisation des articles existants du stock (autocomplétion)
+      // 2. Synchronisation des Articles de Stock (pour autocomplétion)
       onSnapshot(collection(window.db, "articles"), (snapshot) => {
         existingStockArticles = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         updateDatalistArticles();
       }, (err) => console.warn("Erreur chargement articles:", err));
+
+      // 3. Synchronisation des Permissions
+      onSnapshot(doc(window.db, "settings", "permissions"), (docSnap) => {
+        if (docSnap.exists()) {
+          permissions = docSnap.data();
+        }
+        updatePermissionsUI();
+        renderTables();
+      }, (err) => console.warn("Erreur chargement permissions:", err));
+
     } catch(e) {
       console.warn("Mode hors-ligne ou erreur d'initialisation.");
+    }
+  }
+
+  function updatePermissionsUI() {
+    const editCheckbox = document.getElementById('permHadilEdit');
+    const deleteCheckbox = document.getElementById('permHadilDelete');
+    if (editCheckbox && deleteCheckbox) {
+      editCheckbox.checked = permissions.HADIL ? permissions.HADIL.canEdit : false;
+      deleteCheckbox.checked = permissions.HADIL ? permissions.HADIL.canDelete : false;
+    }
+  }
+
+  async function savePermissions() {
+    if (currentRole !== 'ADMIN') return;
+
+    permissions.HADIL = {
+      canEdit: document.getElementById('permHadilEdit').checked,
+      canDelete: document.getElementById('permHadilDelete').checked
+    };
+
+    if (window.fsModules && window.db) {
+      const { doc, setDoc } = window.fsModules;
+      await setDoc(doc(window.db, "settings", "permissions"), permissions);
     }
   }
 
@@ -475,6 +547,7 @@
     const adminSection = document.getElementById('adminSection');
     const filterSection = document.getElementById('filterSection');
     const passwordSection = document.getElementById('passwordManagementSection');
+    const permissionsSection = document.getElementById('permissionsManagementSection');
 
     if (currentRole && (currentRole === 'HADIL' || currentRole === 'ADMIN')) {
       loginView.style.display = 'none';
@@ -485,12 +558,14 @@
         adminSection.style.display = 'block';
         filterSection.style.display = 'block';
         passwordSection.style.display = 'block';
+        permissionsSection.style.display = 'block';
         document.getElementById('pwdHadilInput').value = PASSWORDS['HADIL'];
         document.getElementById('pwdAdminInput').value = PASSWORDS['ADMIN'];
       } else {
         adminSection.style.display = 'none';
         filterSection.style.display = 'none';
         passwordSection.style.display = 'none';
+        permissionsSection.style.display = 'none';
       }
 
       document.getElementById('dateAchat').valueAsDate = new Date();
@@ -689,7 +764,6 @@
     }
   }
 
-  // Auto-Incrémentation du stock si l'article existe déjà dans Firestore
   async function autoUpdateStockIfArticleExists(articleName, qty, dateStr, fournisseur) {
     if (!window.fsModules || !window.db || existingStockArticles.length === 0) return;
 
@@ -699,10 +773,8 @@
       const { doc, updateDoc, collection, addDoc, serverTimestamp } = window.fsModules;
       const newStock = (parseFloat(matchedArticle.stock) || 0) + parseFloat(qty);
 
-      // Mise à jour de la quantité
       await updateDoc(doc(window.db, "articles", matchedArticle.id), { stock: newStock });
 
-      // Inscription dans l'historique du stock
       await addDoc(collection(window.db, "history"), {
         timestamp: serverTimestamp(),
         dateStr: dateStr || new Date().toLocaleString('fr-FR'),
@@ -793,6 +865,11 @@
   }
 
   function editPurchase(id) {
+    if (currentRole !== 'ADMIN' && (!permissions.HADIL || !permissions.HADIL.canEdit)) {
+      alert("Vous n'avez pas la permission de modifier un achat.");
+      return;
+    }
+
     const item = purchases.find(p => p.id == id);
     if (!item) return;
 
@@ -816,6 +893,11 @@
   }
 
   async function saveEditPurchase(id) {
+    if (currentRole !== 'ADMIN' && (!permissions.HADIL || !permissions.HADIL.canEdit)) {
+      alert("Vous n'avez pas la permission de modifier un achat.");
+      return;
+    }
+
     const date = document.getElementById('dateAchat').value;
     const article = document.getElementById('article').value.trim();
     const quantite = parseFloat(document.getElementById('quantite').value);
@@ -839,6 +921,11 @@
   }
 
   async function deletePurchase(id) {
+    if (currentRole !== 'ADMIN' && (!permissions.HADIL || !permissions.HADIL.canDelete)) {
+      alert("Vous n'avez pas la permission de supprimer un achat.");
+      return;
+    }
+
     if (confirm("Voulez-vous vraiment supprimer cette ligne d'achat ?")) {
       if (window.fsModules && window.db) {
         const { doc, deleteDoc } = window.fsModules;
@@ -873,6 +960,8 @@
     tbody.innerHTML = '';
 
     const isAdmin = (currentRole === 'ADMIN');
+    const canHadilEdit = permissions.HADIL ? permissions.HADIL.canEdit : false;
+    const canHadilDelete = permissions.HADIL ? permissions.HADIL.canDelete : false;
 
     const dateStart = isAdmin ? document.getElementById('filterDateStart').value : '';
     const dateEnd = isAdmin ? document.getElementById('filterDateEnd').value : '';
@@ -896,10 +985,18 @@
       totalSum += parseFloat(item.prixTotal) || 0;
 
       const row = document.createElement('tr');
-      const actionButtons = `<td>
-        <button class="action-btn btn-edit" onclick="editPurchase('${item.id}')" title="Modifier">✏️</button>
-        <button class="action-btn btn-delete" onclick="deletePurchase('${item.id}')" title="Supprimer">🗑️</button>
-      </td>`;
+      
+      // Gestion de l'affichage des boutons selon les droits d'accès
+      let actionButtons = `<td>---</td>`;
+      const showEdit = isAdmin || canHadilEdit;
+      const showDelete = isAdmin || canHadilDelete;
+
+      if (showEdit || showDelete) {
+        actionButtons = `<td>
+          ${showEdit ? `<button class="action-btn btn-edit" onclick="editPurchase('${item.id}')" title="Modifier">✏️</button>` : ''}
+          ${showDelete ? `<button class="action-btn btn-delete" onclick="deletePurchase('${item.id}')" title="Supprimer">🗑️</button>` : ''}
+        </td>`;
+      }
 
       const modeBadge = item.mode === 'Bon' 
         ? `<span class="badge-invoice">Bon ${item.numBon ? '#'+item.numBon : ''}</span>`
